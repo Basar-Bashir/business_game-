@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>International Business</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Instrument+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#e4efed;--panel:#f8fcfb;--ink:#10303a;--mute:#4f6f75;--line:#a5c0bc;--sea:#cfe3e0}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1b21;--panel:#12292f;--ink:#e3f0ee;--mute:#8fb0b3;--line:#2f5258;--sea:#173540}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Instrument Sans",system-ui,sans-serif;padding:10px}
+.wrap{max-width:760px;margin:0 auto}h1{font:800 clamp(22px,5vw,32px) "Bricolage Grotesque",sans-serif;margin:4px 0 10px}
+.board{display:grid;grid-template:repeat(10,1fr)/repeat(10,1fr);aspect-ratio:1;gap:2px;background:var(--line);border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.t{background:var(--panel);position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:2px;font-size:clamp(5px,1.35vw,10px);line-height:1.1;min-width:0;overflow:hidden}
+.t b{font-weight:600;word-break:break-word}.t small{color:var(--mute)}.cor{background:var(--sea);justify-content:center;text-align:center}
+.stripe{position:absolute;top:0;left:0;right:0;height:18%}.own{position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--panel)}
+.tk{display:flex;gap:1px;flex-wrap:wrap}.tk i{width:clamp(8px,2.2vw,15px);height:clamp(8px,2.2vw,15px);border-radius:50%;display:grid;place-items:center;font:600 clamp(5px,1.3vw,9px)/1 sans-serif;color:#fff;font-style:normal;box-shadow:0 0 0 1px var(--ink)}
+.mid{grid-area:2/2/10/10;background:var(--sea);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;text-align:center}
+.msg{font-size:clamp(11px,2.8vw,16px);font-weight:600;max-width:90%}.code{font:800 1.8em "Bricolage Grotesque",sans-serif;letter-spacing:.1em}
+.dice{display:flex;gap:8px}.die{width:clamp(30px,8vw,50px);height:clamp(30px,8vw,50px);background:var(--panel);border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;font:800 clamp(16px,4.5vw,26px) "Bricolage Grotesque",sans-serif}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+button{font:600 clamp(12px,3vw,15px) sans-serif;background:var(--ink);color:var(--panel);border:0;border-radius:8px;padding:9px 16px;cursor:pointer}button.alt{background:none;color:var(--ink);border:2px solid var(--ink)}button:disabled{opacity:.4}
+input{font:inherit;padding:9px;border-radius:8px;border:2px solid var(--line);background:var(--panel);color:var(--ink);width:100%;max-width:240px}
+#join{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:40px}
+.pl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}.p{background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}.p.on{border-color:var(--ink)}.p.out{opacity:.4;text-decoration:line-through}
+.log{background:var(--panel);border-radius:10px;padding:10px 12px;font-size:13px;color:var(--mute)}.log div:first-child{color:var(--ink);font-weight:600}
+</style></head><body><div class="wrap"><h1>International Business</h1>
+<div id="join"><input id="nm" placeholder="Your name" maxlength="12"><button onclick="create()">Create room</button><input id="cd" placeholder="Room code" maxlength="4"><button class="alt" onclick="joinRoom()">Join room</button></div>
+<div id="game" hidden><div class="board" id="board"></div><div class="pl" id="pl"></div><div class="log" id="log"></div></div></div>
+<script>
+const PC=['#e63946','#1d4ed8','#15803d','#b45309','#7a5bc0','#0e7490'],GC=['#c9822b','#d1456b','#3b6fb6','#3d9a6a','#7a5bc0','#0e7490','#a16207'];
+let T=[],S=null,me=null,code=null;const $=id=>document.getElementById(id);
+async function api(o){try{const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const j=await r.json();
+ if(j.err){alert(j.err);return}T=j.tiles||T;if(j.me!=null&&o.a!='state')me=+j.me;code=j.code;
+ sessionStorage.ib=JSON.stringify({me,code});if(!S||j.s.v!=S.v||o.a!='state'){S=j.s;render()}}catch(e){console.error(e)}}
+const act=a=>api({a,code,me}),nm=()=>$('nm').value||'Player';
+const create=()=>api({a:'create',name:nm()}),joinRoom=()=>api({a:'join',name:nm(),code:$('cd').value.toUpperCase()});
+function pos(i){return i<=9?[10,10-i]:i<=18?[10-(i-9),1]:i<=27?[1,1+(i-18)]:[1+(i-27),10]}
+function render(){$('join').hidden=!!S;$('game').hidden=!S;if(!S)return;
+ const cur=S.players[S.cur],mine=S.cur==me&&S.phase!='lobby'&&S.phase!='over',lp=S.players[me]||{};let h='';
+ T.forEach((t,i)=>{const q=pos(i),pc=t.k=='c'||t.k=='u',o=S.own[i];
+  const tk=S.players.map((p,m)=>!p.out&&p.pos==i?`<i style="background:${PC[m]}">${m+1}</i>`:'').join('');
+  h+=`<div class="t${pc?'':' cor'}" style="grid-row:${q[0]};grid-column:${q[1]}">${t.k=='c'?`<span class="stripe" style="background:${GC[t.g]}"></span>`:''}${o!=null?`<span class="own" style="background:${PC[o]}"></span>`:''}<div class="tk">${tk}</div><b>${t.n}</b>${t.p?`<small>$${t.p}</small>`:''}</div>`});
+ h+='<div class="mid">';
+ if(S.phase=='lobby')h+=`<div class="msg">Room code<br><span class="code">${S.code}</span><br>Share it with friends</div><div class="msg">${S.players.map(p=>p.name).join(', ')}</div>`+(me==0?`<button onclick="act('start')" ${S.players.length<2?'disabled':''}>Start game</button>`:'<div class="msg">Waiting for the host…</div>');
+ else{h+=`<div class="dice"><div class="die">${S.dice[0]}</div><div class="die">${S.dice[1]}</div></div><div class="msg">${S.log[0]||''}</div><div class="acts">`;
+  if(mine){if(S.phase=='roll')h+='<button onclick="act(\'roll\')">Roll dice</button>'+(lp.jail?'<button class="alt" onclick="act(\'payjail\')">Pay $500 to leave jail</button>':'');
+   if(S.phase=='buy')h+='<button onclick="act(\'buy\')">Buy</button><button class="alt" onclick="act(\'skip\')">Skip</button>';
+   if(S.phase=='end')h+='<button onclick="act(\'end\')">End turn</button>'}
+  else if(S.phase!='over')h+=`<div class="msg">${cur.name}’s turn</div>`;h+='</div>'}
+ h+='</div>';$('board').innerHTML=h;
+ $('pl').innerHTML=S.players.map((p,m)=>`<div class="p${m==S.cur&&S.phase!='over'?' on':''}${p.out?' out':''}"><span style="color:${PC[m]}">●</span> <b>${p.name}${m==me?' (you)':''}</b><br>$${p.cash.toLocaleString()} · ${S.own.filter(o=>o===m).length} owned${p.jail?' · in jail':''}${p.noRent?' · no passport':''}</div>`).join('');
+ $('log').innerHTML=S.log.map(l=>`<div>${l}</div>`).join('')}
+try{const x=JSON.parse(sessionStorage.ib||'null');if(x&&x.code){me=x.me;code=x.code;api({a:'state',code,me})}}catch(e){}
+setInterval(()=>{if(code)api({a:'state',code,me})},1500);
+</script></body></html>
