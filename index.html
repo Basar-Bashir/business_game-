@@ -26,8 +26,8 @@ input{font:inherit;padding:9px;border-radius:8px;border:2px solid var(--line);ba
 const PC=['#e63946','#1d4ed8','#15803d','#b45309','#7a5bc0','#0e7490'],GC=['#c9822b','#d1456b','#3b6fb6','#3d9a6a','#7a5bc0','#0e7490','#a16207'];
 let T=[],S=null,me=null,code=null;const $=id=>document.getElementById(id);
 async function api(o){try{const r=await fetch('/api/room',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});const j=await r.json();
- if(j.err){alert(j.err);return}T=j.tiles||T;if(j.me!=null&&o.a!='state')me=+j.me;code=j.code;
- sessionStorage.ib=JSON.stringify({me,code});if(!S||j.s.v!=S.v||o.a!='state'){S=j.s;render()}}catch(e){console.error(e)}}
+ if(j.err){if(o.a!='state')alert(j.err);return}if(!r.ok)throw Error(`Request failed (HTTP ${r.status})`);T=j.tiles||T;if(j.me!=null&&o.a!='state')me=+j.me;code=j.code;
+ sessionStorage.ib=JSON.stringify({me,code});if(!S||j.s.v!=S.v||o.a!='state'){S=j.s;render()}}catch(e){console.error(e);if(o.a!='state')alert('Could not reach the game server. Please try again.')}}
 const act=a=>api({a,code,me}),nm=()=>$('nm').value||'Player';
 const create=()=>api({a:'create',name:nm()}),joinRoom=()=>api({a:'join',name:nm(),code:$('cd').value.toUpperCase()});
 function pos(i){return i<=9?[10,10-i]:i<=18?[10-(i-9),1]:i<=27?[1,1+(i-18)]:[1+(i-27),10]}
