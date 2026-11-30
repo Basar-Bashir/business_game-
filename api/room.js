@@ -2,9 +2,10 @@ const E=require('../lib/engine');
 const {createClient}=require('redis');
 let redisClient,redisConnection;
 const getRedis=async()=>{
- if(!process.env.REDIS_URL)throw new Error('Redis is not configured. Set REDIS_URL in the Vercel project environment.');
+ const url=process.env.REDIS_URL||process.env.REDIS_URL1;
+ if(!url)throw new Error('Redis is not configured. Set REDIS_URL or REDIS_URL1 in the Vercel project environment.');
  if(!redisClient){
-  redisClient=createClient({url:process.env.REDIS_URL});
+  redisClient=createClient({url});
   redisClient.on('error',e=>console.error('Redis client error:',e));
   redisConnection=redisClient.connect();
  }
