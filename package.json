@@ -1,1 +1,1 @@
-{"name":"international-business","private":true,"version":"1.0.0","dependencies":{"redis":"^4.7.0"}}
+{"name":"international-business","private":true,"version":"1.0.0","dependencies":{"pg":"^8.13.1"}}

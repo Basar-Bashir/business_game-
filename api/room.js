@@ -1,30 +1,51 @@
 const E=require('../lib/engine');
-const {createClient}=require('redis');
-let redisClient,redisConnection;
-const getRedis=async()=>{
- const url=process.env.REDIS_URL||process.env.REDIS_URL1;
- if(!url)throw new Error('Redis is not configured. Set REDIS_URL or REDIS_URL1 in the Vercel project environment.');
- if(!redisClient){
-  redisClient=createClient({url});
-  redisClient.on('error',e=>console.error('Redis client error:',e));
-  redisConnection=redisClient.connect();
+const {Pool}=require('pg');
+let pool;
+const getPool=()=>{
+ if(!process.env.DATABASE_URL){
+  const err=new Error('Database is not configured. Set DATABASE_URL in the Vercel project environment.');
+  err.code='DB_NOT_CONFIGURED';
+  throw err;
  }
- await redisConnection;
- return redisClient;
+ if(!pool){
+  pool=new Pool({connectionString:process.env.DATABASE_URL,max:1});
+  pool.on('error',e=>console.error('Postgres pool error:',e));
+ }
+ return pool;
 };
-const save=async(redis,s)=>{s.v++;await redis.set('room:'+s.code,JSON.stringify(s),{EX:86400})};
+const save=async(pool,s)=>{
+ s.v++;
+ await pool.query(
+  `INSERT INTO rooms (code,state,expires_at)
+   VALUES ($1,$2::jsonb,NOW()+INTERVAL '24 hours')
+   ON CONFLICT (code) DO UPDATE SET state=EXCLUDED.state,expires_at=EXCLUDED.expires_at`,
+  [s.code,JSON.stringify(s)]
+ );
+};
 module.exports=async(req,res)=>{
  try{
   const b=typeof req.body=='string'?JSON.parse(req.body||'{}'):(req.body||{});
   const out=(s,me,extra)=>res.json(Object.assign({s,me,code:s.code,tiles:E.TILES},extra));
-  const redis=await getRedis();
-  if(b.a=='create'){const code=Math.random().toString(36).slice(2,6).toUpperCase();const s=E.newRoom(code,b.name);await save(redis,s);return out(s,0)}
-  const raw=await redis.get('room:'+String(b.code||'').toUpperCase());
-  if(!raw)return res.json({err:'Room not found'});
-  const s=JSON.parse(raw);
+  const db=getPool();
+  if(b.a=='create'){
+   await db.query('DELETE FROM rooms WHERE expires_at<=NOW()');
+   const code=Math.random().toString(36).slice(2,6).toUpperCase();
+   const s=E.newRoom(code,b.name);
+   await save(db,s);
+   return out(s,0);
+  }
+  const {rows}=await db.query(
+   'SELECT state FROM rooms WHERE code=$1 AND expires_at>NOW()',
+   [String(b.code||'').toUpperCase()]
+  );
+  if(!rows.length)return res.json({err:'Room not found'});
+  const s=rows[0].state;
   if(b.a=='state')return out(s,b.me);
-  if(b.a=='join'){const i=E.join(s,b.name);if(i<0)return res.json({err:'Room is full or already started'});await save(redis,s);return out(s,i)}
+  if(b.a=='join'){const i=E.join(s,b.name);if(i<0)return res.json({err:'Room is full or already started'});await save(db,s);return out(s,i)}
   const err=E.act(s,+b.me,b.a);
   if(err)return res.json({err});
-  await save(redis,s);out(s,+b.me);
- }catch(e){console.error('Room API error:',e);res.status(500).json({err:e.message||'Server error'})}};
+  await save(db,s);out(s,+b.me);
+ }catch(e){
+  console.error('Room API error:',e);
+  res.status(500).json({err:e.code=='DB_NOT_CONFIGURED'?e.message:'Database request failed. Check the Vercel function logs.'});
+ }};
